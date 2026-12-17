@@ -1,0 +1,59 @@
+name: Build HTML APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Prepare web assets
+        run: |
+          mkdir -p www
+          cp index.html www/
+          if [ -f "ikon.png" ]; then cp ikon.png www/; fi
+
+      - name: Init Capacitor and add Android
+        run: |
+          npm init -y
+          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npx cap init "Maxon" "com.example.maxon" --web-dir=www
+          npx cap add android
+
+      - name: Apply custom icon from ikon.png
+        run: |
+          if [ -f "ikon.png" ]; then
+            npm install -g @capacitor/assets
+            mkdir -p assets
+            cp ikon.png assets/icon.png
+            npx capacitor-assets generate --android --iconBackgroundColor '#000000' --iconBackgroundColorDark '#000000'
+          fi
+
+      - name: Build Debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: html-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
